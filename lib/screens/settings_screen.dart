@@ -6,6 +6,7 @@ import '../models/item_enums.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_date.dart';
 import '../widgets/common.dart';
+import '../widgets/theme_reveal.dart';
 import '../widgets/glass_card.dart';
 
 class SettingsScreen extends StatelessWidget {
@@ -469,9 +470,18 @@ class _ThemeChipState extends State<_ThemeChip> with SingleTickerProviderStateMi
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () {
+        if (widget.selected) return;
         HapticFeedback.selectionClick();
         _pulse.forward(from: 0);
-        widget.onTap();
+        final RenderObject? object = context.findRenderObject();
+        final Offset origin = object is RenderBox
+            ? object.localToGlobal(object.size.center(Offset.zero))
+            : Offset.zero;
+        ThemeReveal.run(
+          context: context,
+          globalOrigin: origin,
+          apply: widget.onTap,
+        );
       },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(16),
