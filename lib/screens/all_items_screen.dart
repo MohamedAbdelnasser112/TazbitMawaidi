@@ -229,6 +229,9 @@ class _AllItemsScreenState extends State<AllItemsScreen>
                                     Routes.openItem(context, item.id,
                                         heroTag: 'all-${item.id}');
                                   },
+                                  onLongPressStart: (Offset origin) {
+                                    _openQuickActions(context, item, origin);
+                                  },
                                 ),
                               ],
                             ),
@@ -274,6 +277,157 @@ class _AllItemsScreenState extends State<AllItemsScreen>
         ),
       ),
     );
+  }
+
+
+  Future<bool?> _confirmDelete(BuildContext context) async {
+    final bool? result = await showDialog<bool>(
+      context: context,
+      builder: (BuildContext dialogContext) {
+        return AlertDialog(
+          title: const Text('حذف العنصر؟'),
+          content: const Text('سيتم حذف العنصر نهائياً ولا يمكن استرجاعه.'),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(false);
+              },
+              child: const Text('إلغاء'),
+            ),
+            TextButton(
+              onPressed: () {
+                Navigator.of(dialogContext).pop(true);
+              },
+              child: const Text('حذف', style: TextStyle(color: Color(0xFFEF4444))),
+            ),
+          ],
+        );
+      },
+    );
+    return result;
+  }
+
+
+  // MARK: - إجراءات الضغط المطوّل
+
+  void _openQuickActions(BuildContext context, AppItem item, Offset origin) {
+    final List<QuickAction> actions = <QuickAction>[
+      QuickAction(
+        label: 'تعديل',
+        icon: Icons.edit_outlined,
+        tint: AppTheme.accent,
+        onSelected: () {
+          Routes.openEditor(context, itemId: item.id, section: item.section);
+        },
+      ),
+      QuickAction(
+        label: item.notificationsEnabled ? 'إسكات' : 'تنبيه',
+        icon: item.notificationsEnabled ? Icons.notifications_off : Icons.notifications_active,
+        tint: const Tint(245, 158, 51),
+        onSelected: () {
+          item.notificationsEnabled = !item.notificationsEnabled;
+          item.lastUpdated = DateTime.now();
+          AppStore.instance.update(item);
+          AppToast.show(
+            item.notificationsEnabled ? 'التنبيه اتفعّل' : 'التنبيه اتقفل',
+            kind: ToastKind.info,
+          );
+        },
+      ),
+      QuickAction(
+        label: 'نقل',
+        icon: Icons.swap_horiz,
+        tint: const Tint(115, 92, 240),
+        onSelected: () {
+          _showMoveSheet(context, item);
+        },
+      ),
+      QuickAction(
+        label: 'حذف',
+        icon: Icons.delete_outline,
+        tint: const Tint(239, 68, 68),
+        onSelected: () {
+          _deleteWithConfirm(context, item);
+        },
+      ),
+    ];
+    showQuickActions(context, origin: origin, actions: actions);
+  }
+
+  Future<void> _showMoveSheet(BuildContext context, AppItem item) async {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final ItemSection? target = await showModalBottomSheet<ItemSection>(
+      context: context,
+      backgroundColor: isDark ? const Color(0xFF171B26) : Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
+      builder: (BuildContext sheetContext) {
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.cardStroke(isDark),
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'نقل إلى قسم',
+                  style: AppTheme.style(isDark: isDark, size: 15, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                for (final ItemSection section in ItemSection.values)
+                  if (section != item.section)
+                    ListTile(
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(section.icon, color: section.color, size: 20),
+                      title: Text(
+                        section.title,
+                        style: AppTheme.style(
+                          isDark: isDark,
+                          size: 13,
+                          weight: FontWeight.w500,
+                        ),
+                      ),
+                      trailing: Icon(
+                        Icons.chevron_left,
+                        size: 16,
+                        color: AppTheme.textTertiary(isDark),
+                      ),
+                      onTap: () {
+                        Navigator.of(sheetContext).pop(section);
+                      },
+                    ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (target != null) {
+      await AppStore.instance.moveTo(item, target);
+      AppToast.show('اتنقل إلى ${target.title}', kind: ToastKind.success);
+    }
+  }
+
+  Future<void> _deleteWithConfirm(BuildContext context, AppItem item) async {
+    final bool? confirmed = await _confirmDelete(context);
+    if (confirmed == true) {
+      final String title = item.title;
+      await AppStore.instance.remove(item.id);
+      AppToast.show('اتحذف: $title', kind: ToastKind.success);
+    }
   }
 
   List<AppItem> _visibleItems(List<AppItem> source) {

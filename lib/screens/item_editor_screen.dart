@@ -254,6 +254,7 @@ class _ItemEditorScreenState extends State<ItemEditorScreen> {
           PrimaryButton(
             label: _isEditing ? 'حفظ التعديلات' : 'إضافة العنصر',
             icon: Icons.check,
+            successFeedback: true,
             onTap: _save,
           ),
           const SizedBox(height: 8),
@@ -617,9 +618,7 @@ class _ItemEditorScreenState extends State<ItemEditorScreen> {
   void _save() {
     final String title = _titleController.text.trim();
     if (title.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('اكتب اسم العنصر الأول')),
-      );
+      AppToast.show('اكتب اسم العنصر الأول', kind: ToastKind.warning);
       return;
     }
 
@@ -686,6 +685,10 @@ class _ItemEditorScreenState extends State<ItemEditorScreen> {
       store.update(target);
     }
 
+    AppToast.show(
+      isNew ? 'تمت الإضافة في ${_section.title}' : 'تم تحديث البيانات',
+      kind: ToastKind.success,
+    );
     Navigator.of(context).pop();
   }
 

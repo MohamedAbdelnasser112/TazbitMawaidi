@@ -509,8 +509,10 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
               label: 'كل التعديلات خلصت، انقله لشغل خلصان',
               icon: Icons.verified,
               color: ItemSection.finished.tint,
+              successFeedback: true,
               onTap: () {
                 AppStore.instance.moveTo(item, ItemSection.finished);
+                AppToast.show('اتنقل إلى شغل خلصان', kind: ToastKind.success);
               },
             ),
           ],
@@ -822,8 +824,10 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
       );
       if (confirmed == true) {
         final String id = item.id;
+        final String title = item.title;
         Navigator.of(context).pop();
         AppStore.instance.remove(id);
+        AppToast.show('اتحذف: $title', kind: ToastKind.success);
       }
       return;
     }
@@ -836,6 +840,7 @@ class _ItemDetailScreenState extends State<ItemDetailScreen>
         item.section,
       );
       await AppStore.instance.moveTo(item, target);
+      AppToast.show('اتنقل إلى ${target.title}', kind: ToastKind.success);
     }
   }
 }

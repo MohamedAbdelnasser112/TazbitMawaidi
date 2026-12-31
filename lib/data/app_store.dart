@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/app_item.dart';
@@ -14,6 +15,22 @@ class AppStore extends ChangeNotifier {
 
   static const String _itemsKey = 'tazbit_items_v1';
   static const String _offsetKey = 'tazbit_default_offset_v1';
+  static const String _themeKey = 'tazbit_theme_mode_v1';
+
+  /// وضع الوضع الداكن/الفاتح، مستقل عن باقي البيانات حتى لا يعيد بناء التطبيق كله.
+  final ValueNotifier<ThemeMode> themeMode = ValueNotifier<ThemeMode>(ThemeMode.system);
+
+  static ThemeMode modeFromIndex(int index) {
+    if (index == 1) return ThemeMode.light;
+    if (index == 2) return ThemeMode.dark;
+    return ThemeMode.system;
+  }
+
+  static int indexFromMode(ThemeMode mode) {
+    if (mode == ThemeMode.light) return 1;
+    if (mode == ThemeMode.dark) return 2;
+    return 0;
+  }
 
   final List<AppItem> items = <AppItem>[];
 
@@ -49,6 +66,7 @@ class AppStore extends ChangeNotifier {
       if (offset != null) {
         defaultReminderOffset = offset;
       }
+      themeMode.value = modeFromIndex(prefs.getInt(_themeKey) ?? 0);
     } catch (error) {
       debugPrint('تعذر تحميل البيانات: $error');
     }
@@ -63,6 +81,7 @@ class AppStore extends ChangeNotifier {
           items.map((AppItem item) => item.toJson()).toList();
       await prefs.setString(_itemsKey, jsonEncode(data));
       await prefs.setInt(_offsetKey, defaultReminderOffset);
+      await prefs.setInt(_themeKey, indexFromMode(themeMode.value));
     } catch (error) {
       debugPrint('تعذر حفظ البيانات: $error');
     }
@@ -168,6 +187,13 @@ class AppStore extends ChangeNotifier {
     }
 
     item.addLog('تم النقل من ${from.title} إلى ${target.title}', from: from, to: target);
+    notifyListeners();
+    await persist();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    if (themeMode.value == mode) return;
+    themeMode.value = mode;
     notifyListeners();
     await persist();
   }

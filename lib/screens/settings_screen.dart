@@ -26,6 +26,8 @@ class SettingsScreen extends StatelessWidget {
             style: AppTheme.style(isDark: isDark, size: 24, weight: FontWeight.w700),
           ),
           const SizedBox(height: 16),
+          _themeCard(context, isDark, store),
+          const SizedBox(height: 14),
           _notificationsCard(context, isDark),
           const SizedBox(height: 14),
           _defaultOffsetCard(context, isDark, store),
@@ -42,6 +44,55 @@ class SettingsScreen extends StatelessWidget {
 
   Widget _cardTitle(bool isDark, String title, IconData icon) {
     return SectionHeader(title: title, icon: icon);
+  }
+
+  Widget _themeCard(BuildContext context, bool isDark, AppStore store) {
+    return GlassCard(
+      padding: 15,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          _cardTitle(isDark, 'المظهر', Icons.brightness_auto),
+          const SizedBox(height: 12),
+          Row(
+            children: <Widget>[
+              Expanded(
+                child: _ThemeChip(
+                  label: 'تلقائي',
+                  icon: Icons.brightness_auto,
+                  selected: store.themeMode.value == ThemeMode.system,
+                  onTap: () {
+                    store.setThemeMode(ThemeMode.system);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ThemeChip(
+                  label: 'فاتح',
+                  icon: Icons.wb_sunny,
+                  selected: store.themeMode.value == ThemeMode.light,
+                  onTap: () {
+                    store.setThemeMode(ThemeMode.light);
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ThemeChip(
+                  label: 'غامق',
+                  icon: Icons.nightlight_round,
+                  selected: store.themeMode.value == ThemeMode.dark,
+                  onTap: () {
+                    store.setThemeMode(ThemeMode.dark);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _notificationsCard(BuildContext context, bool isDark) {
@@ -328,11 +379,7 @@ class SettingsScreen extends StatelessWidget {
                 if (dialogContext.mounted) {
                   Navigator.of(dialogContext).pop();
                 }
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('تم نسخ النسخة الاحتياطية')),
-                  );
-                }
+                AppToast.show('تم نسخ النسخة الاحتياطية', kind: ToastKind.success);
               },
               child: const Text('نسخ'),
             ),
@@ -372,11 +419,138 @@ class SettingsScreen extends StatelessWidget {
       for (final String id in ids) {
         await store.remove(id);
       }
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('تم مسح كل البيانات')),
-        );
-      }
+      AppToast.show('تم مسح كل البيانات', kind: ToastKind.warning);
     }
+  }
+}
+
+/// خيار مظهر واحد، مع نبضة تخرج من نقطة الضغط.
+class _ThemeChip extends StatefulWidget {
+  const _ThemeChip({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  State<_ThemeChip> createState() => _ThemeChipState();
+}
+
+class _ThemeChipState extends State<_ThemeChip> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse;
+
+  @override
+  void initState() {
+    super.initState();
+    _pulse = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 520),
+    );
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final Color foreground =
+        widget.selected ? Colors.white : AppTheme.textSecondary(isDark);
+
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        HapticFeedback.selectionClick();
+        _pulse.forward(from: 0);
+        widget.onTap();
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          children: <Widget>[
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 260),
+              curve: Curves.easeOutCubic,
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              decoration: BoxDecoration(
+                color: widget.selected
+                    ? AppTheme.accent.solid
+                    : (isDark ? const Color(0x14FFFFFF) : const Color(0x08000000)),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: widget.selected
+                      ? AppTheme.accent.mix(0.3)
+                      : AppTheme.cardStroke(isDark),
+                  width: 1,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  Icon(widget.icon, size: 17, color: foreground),
+                  const SizedBox(height: 5),
+                  Text(
+                    widget.label,
+                    style: AppTheme.style(
+                      isDark: isDark,
+                      size: 10,
+                      weight: FontWeight.w700,
+                      color: foreground,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedBuilder(
+                  animation: _pulse,
+                  builder: (BuildContext context, Widget? child) {
+                    return CustomPaint(
+                      painter: _PulsePainter(
+                        progress: _pulse.value,
+                        color: AppTheme.accent.a(0.55 * (1 - _pulse.value)),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _PulsePainter extends CustomPainter {
+  const _PulsePainter({required this.progress, required this.color});
+
+  final double progress;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (progress <= 0 || progress >= 1) return;
+    final double radius = size.width * 0.85 * progress;
+    final Paint paint = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.5
+      ..color = color;
+    canvas.drawCircle(Offset(size.width / 2, size.height / 2), radius, paint);
+  }
+
+  @override
+  bool shouldRepaint(_PulsePainter oldDelegate) {
+    return oldDelegate.progress != progress || oldDelegate.color != color;
   }
 }

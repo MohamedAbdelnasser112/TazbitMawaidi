@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
 
@@ -153,11 +154,19 @@ class Pressable extends StatefulWidget {
     required this.child,
     this.onTap,
     this.scale = 0.965,
+    this.onLongPressStart,
+    this.haptic = true,
   });
 
   final Widget child;
   final VoidCallback? onTap;
   final double scale;
+
+  /// الضغط المطوّل: يستقبل موضع الإصبع على الشاشة.
+  final void Function(Offset globalPosition)? onLongPressStart;
+
+  /// اهتزاز خفيف عند اللمس.
+  final bool haptic;
 
   @override
   State<Pressable> createState() => _PressableState();
@@ -180,6 +189,7 @@ class _PressableState extends State<Pressable> {
       onTapDown: widget.onTap == null
           ? null
           : (TapDownDetails details) {
+              if (widget.haptic) HapticFeedback.lightImpact();
               _set(true);
             },
       onTapUp: widget.onTap == null
@@ -193,6 +203,13 @@ class _PressableState extends State<Pressable> {
               _set(false);
             },
       onTap: widget.onTap,
+      onLongPressStart: widget.onLongPressStart == null
+          ? null
+          : (LongPressStartDetails details) {
+              if (widget.haptic) HapticFeedback.mediumImpact();
+              _set(false);
+              widget.onLongPressStart!(details.globalPosition);
+            },
       child: AnimatedScale(
         scale: _down ? widget.scale : 1.0,
         duration: const Duration(milliseconds: 140),
