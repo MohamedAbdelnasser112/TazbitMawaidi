@@ -35,12 +35,22 @@ if 'LiveActivityBridge' in src:
     print('   already registered')
     sys.exit(0)
 
-anchor = 'GeneratedPluginRegistrant.register(with: self)'
-if anchor not in src:
-    sys.exit('!! AppDelegate.swift has no "GeneratedPluginRegistrant.register(with: self)" line')
-src = src.replace(anchor, anchor + '\n    LiveActivityBridge.register(with: self)', 1)
-io.open(path, 'w', encoding='utf-8').write(src)
-print('   patched')
+# Flutter changed the iOS AppDelegate template: older versions register the
+# plugins with `self`, 3.50+ uses an implicit engine bridge. Support both.
+candidates = [
+    ('GeneratedPluginRegistrant.register(with: self)',
+     'LiveActivityBridge.register(with: self)'),
+    ('GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)',
+     'LiveActivityBridge.register(with: engineBridge.pluginRegistry)'),
+]
+for anchor, call in candidates:
+    if anchor in src:
+        src = src.replace(anchor, anchor + '\n    ' + call, 1)
+        io.open(path, 'w', encoding='utf-8').write(src)
+        print('   patched after: ' + anchor)
+        sys.exit(0)
+
+sys.exit('!! AppDelegate.swift has no GeneratedPluginRegistrant.register line to hook into')
 PY
 sed -n '1,40p' ios/Runner/AppDelegate.swift
 
