@@ -27,30 +27,44 @@ fi
 
 echo "== 3/4 registering the bridge in AppDelegate"
 python3 - <<'PY'
-import io, sys
+import io, re, sys
 
 path = 'ios/Runner/AppDelegate.swift'
 src = io.open(path, encoding='utf-8').read()
+
 if 'LiveActivityBridge' in src:
     print('   already registered')
     sys.exit(0)
 
-# Flutter changed the iOS AppDelegate template: older versions register the
-# plugins with `self`, 3.50+ uses an implicit engine bridge. Support both.
-candidates = [
-    ('GeneratedPluginRegistrant.register(with: self)',
-     'LiveActivityBridge.register(with: self)'),
+# 1) الشكل اللي بيستخدم engineBridge (Flutter 3.50+).
+# 2) الشكل القديم اللي بيستخدم self.
+for needle, tail in (
     ('GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)',
-     'LiveActivityBridge.register(with: engineBridge.pluginRegistry)'),
-]
-for anchor, call in candidates:
-    if anchor in src:
-        src = src.replace(anchor, anchor + '\n    ' + call, 1)
+     '\n    LiveActivityBridge.register(with: engineBridge.pluginRegistry)'),
+    ('GeneratedPluginRegistrant.register(with: self)',
+     '\n    LiveActivityBridge.register(with: self)'),
+):
+    if needle in src:
+        src = src.replace(needle, needle + tail, 1)
         io.open(path, 'w', encoding='utf-8').write(src)
-        print('   patched after: ' + anchor)
+        print('   patched after: ' + needle)
         sys.exit(0)
 
-sys.exit('!! AppDelegate.swift has no GeneratedPluginRegistrant.register line to hook into')
+# 3) أي شكل تاني: بندور على تابع الـ implicit engine ونسجّل جواه.
+m = re.search(r'didInitializeImplicitFlutterEngine\(\s*_?\s*(\w+)\s*:', src)
+if m:
+    arg = m.group(1)
+    brace = src.find('{', m.end())
+    if brace != -1:
+        src = src[:brace + 1] + '\n    LiveActivityBridge.register(with: ' + arg + '.pluginRegistry)' + src[brace + 1:]
+        io.open(path, 'w', encoding='utf-8').write(src)
+        print('   patched inside didInitializeImplicitFlutterEngine (' + arg + ')')
+        sys.exit(0)
+
+print('---- AppDelegate.swift as generated ----')
+print(src)
+print('----------------------------------------')
+sys.exit('!! could not find where Flutter registers its plugins in AppDelegate.swift')
 PY
 sed -n '1,40p' ios/Runner/AppDelegate.swift
 

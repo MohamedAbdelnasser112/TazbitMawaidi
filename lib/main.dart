@@ -6,6 +6,7 @@ import 'screens/home_shell.dart';
 import 'theme/app_theme.dart';
 import 'widgets/app_frame.dart';
 import 'widgets/common.dart';
+import 'widgets/theme_reveal.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +28,10 @@ class TazbitApp extends StatelessWidget {
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           themeMode: AppStore.instance.themeMode.value,
-          themeAnimationDuration: const Duration(milliseconds: 420),
+          // أثناء الكشف الدائري المظهر بيتغيّر فوراً تحت الصورة.
+          themeAnimationDuration: ThemeReveal.active
+              ? Duration.zero
+              : const Duration(milliseconds: 420),
           themeAnimationCurve: Curves.easeOutCubic,
           locale: const Locale('ar'),
           supportedLocales: const <Locale>[Locale('ar'), Locale('en')],
@@ -40,7 +44,10 @@ class TazbitApp extends StatelessWidget {
             return Directionality(
               textDirection: TextDirection.rtl,
               child: AppFrame(
-                child: ToastHost(child: nav ?? const SizedBox.shrink()),
+                child: RepaintBoundary(
+                  key: ThemeReveal.boundaryKey,
+                  child: ToastHost(child: nav ?? const SizedBox.shrink()),
+                ),
               ),
             );
           },
