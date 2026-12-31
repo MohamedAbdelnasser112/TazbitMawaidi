@@ -8,9 +8,9 @@ EXT_NAME     = 'TazbitWidget'
 EXT_FOLDER   = 'TazbitWidget'
 DEPLOYMENT   = '16.2'
 
-# نفس معرّف الباندل اللي اتبني بيه الـ IPA الشغّال، عشان التحديث يركب
-# فوق التطبيق الموجود مش يبقى تطبيق تاني على الجهاز.
-FORCED_APP_ID = 'com.mohamednasser.tazbitmawaidi'
+# معرّف جديد عشان القديم متسجل قبل كده على حساب أبل (خطأ 9401 وقت التوقيع).
+# ده بيتثبت كتطبيق جديد جنب القديم.
+FORCED_APP_ID = 'com.mohamednasser.tazbitmawaidi2'
 
 def fail!(msg)
   warn "!! #{msg}"
