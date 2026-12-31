@@ -14,9 +14,16 @@ class AppFrame extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
-        final Widget inner = DecoratedBox(
-          decoration: BoxDecoration(gradient: AppTheme.backgroundGradient(isDark)),
-          child: child,
+        final Widget inner = Stack(
+          children: <Widget>[
+            Positioned.fill(
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: AppTheme.backgroundGradient(isDark)),
+              ),
+            ),
+            Positioned.fill(child: IgnorePointer(child: _orbs(isDark))),
+            child,
+          ],
         );
 
         if (constraints.maxWidth < 640) {
@@ -54,6 +61,47 @@ class AppFrame extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  /// هالات لونية ناعمة ثابتة تعطي عمقاً وتجعل الزجاج فوقها مقروءاً.
+  Widget _orbs(bool isDark) {
+    final Color violet = isDark ? const Color(0x57735CF0) : const Color(0x2E735CF0);
+    final Color violetFade = isDark ? const Color(0x00735CF0) : const Color(0x00735CF0);
+    return Stack(
+      children: <Widget>[
+        Positioned(
+          top: -130,
+          right: -90,
+          child: Container(
+            width: 330,
+            height: 330,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: <Color>[
+                  AppTheme.accent.a(isDark ? 0.34 : 0.20),
+                  AppTheme.accent.a(0.0),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -150,
+          left: -110,
+          child: Container(
+            width: 350,
+            height: 350,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: RadialGradient(
+                colors: <Color>[violet, violetFade],
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

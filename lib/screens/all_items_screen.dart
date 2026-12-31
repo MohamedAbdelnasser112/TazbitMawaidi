@@ -11,21 +11,51 @@ import '../widgets/item_row.dart';
 import 'routes.dart';
 
 class AllItemsScreen extends StatefulWidget {
-  const AllItemsScreen({super.key});
+  const AllItemsScreen({super.key, this.active = true});
+
+  /// تصبح true عند فتح التاب، فتبدأ الحركة أول مرة فقط.
+  final bool active;
 
   @override
   State<AllItemsScreen> createState() => _AllItemsScreenState();
 }
 
-class _AllItemsScreenState extends State<AllItemsScreen> {
+class _AllItemsScreenState extends State<AllItemsScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
 
   String _query = '';
   ItemSection? _sectionFilter;
   SortMode _sort = SortMode.newest;
 
+  late final AnimationController _intro;
+  bool _played = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _intro = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 760),
+    );
+    if (widget.active) {
+      _played = true;
+      _intro.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AllItemsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !_played) {
+      _played = true;
+      _intro.forward(from: 0);
+    }
+  }
+
   @override
   void dispose() {
+    _intro.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -181,20 +211,27 @@ class _AllItemsScreenState extends State<AllItemsScreen> {
                         },
                         itemBuilder: (BuildContext context, int index) {
                           final AppItem item = visible[index];
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 5, right: 2),
-                                child: SectionBadge(section: item.section, compact: true),
-                              ),
-                              TappableItemRow(
-                                item: item,
-                                onTap: () {
-                                  Routes.openItem(context, item.id);
-                                },
-                              ),
-                            ],
+                          return Stagger(
+                            controller: _intro,
+                            index: index,
+                            step: 0.05,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: <Widget>[
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 5, right: 2),
+                                  child: SectionBadge(section: item.section, compact: true),
+                                ),
+                                TappableItemRow(
+                                  item: item,
+                                  heroTag: 'all-${item.id}',
+                                  onTap: () {
+                                    Routes.openItem(context, item.id,
+                                        heroTag: 'all-${item.id}');
+                                  },
+                                ),
+                              ],
+                            ),
                           );
                         },
                       ),

@@ -11,19 +11,36 @@ import '../widgets/glass_card.dart';
 import 'routes.dart';
 
 class ItemDetailScreen extends StatefulWidget {
-  const ItemDetailScreen({super.key, required this.itemId});
+  const ItemDetailScreen({super.key, required this.itemId, this.heroTag});
 
   final String itemId;
+
+  /// نفس وسم أيقونة الصف، ليكمل الكارت رحلته إلى هذه الصفحة.
+  final String? heroTag;
 
   @override
   State<ItemDetailScreen> createState() => _ItemDetailScreenState();
 }
 
-class _ItemDetailScreenState extends State<ItemDetailScreen> {
+class _ItemDetailScreenState extends State<ItemDetailScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _checkController = TextEditingController();
+
+  late final AnimationController _intro;
+
+  @override
+  void initState() {
+    super.initState();
+    _intro = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 720),
+    );
+    _intro.forward();
+  }
 
   @override
   void dispose() {
+    _intro.dispose();
     _checkController.dispose();
     super.dispose();
   }
@@ -114,21 +131,22 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
           body: ListView(
             padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
             children: <Widget>[
+              // البطاقة العلوية تظهر فوراً لأن أيقونتها تهبط إليها بحركة Hero.
               _hero(context, isDark, item),
               const SizedBox(height: 14),
-              _details(context, isDark, item),
+              Stagger(controller: _intro, index: 0, child: _details(context, isDark, item)),
               if (item.section == ItemSection.needsTweaks) ...<Widget>[
                 const SizedBox(height: 14),
-                _tweaks(context, isDark, item),
+                Stagger(controller: _intro, index: 1, child: _tweaks(context, isDark, item)),
               ],
               const SizedBox(height: 14),
-              _reminder(context, isDark, item),
+              Stagger(controller: _intro, index: 2, child: _reminder(context, isDark, item)),
               if (item.log.isNotEmpty) ...<Widget>[
                 const SizedBox(height: 14),
-                _log(context, isDark, item),
+                Stagger(controller: _intro, index: 3, child: _log(context, isDark, item)),
               ],
               const SizedBox(height: 16),
-              _footer(isDark, item),
+              Stagger(controller: _intro, index: 4, child: _footer(isDark, item)),
             ],
           ),
         );
@@ -206,15 +224,24 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
             ],
           ),
           const SizedBox(height: 11),
-          Text(
-            item.title.isEmpty ? 'بدون اسم' : item.title,
-            style: AppTheme.style(
-              isDark: isDark,
-              size: 21,
-              weight: FontWeight.w700,
-              color: Colors.white,
-              height: 1.3,
-            ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              _heroIcon(item),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Text(
+                  item.title.isEmpty ? 'بدون اسم' : item.title,
+                  style: AppTheme.style(
+                    isDark: isDark,
+                    size: 21,
+                    weight: FontWeight.w700,
+                    color: Colors.white,
+                    height: 1.3,
+                  ),
+                ),
+              ),
+            ],
           ),
           if (item.effectiveDate != null) ...<Widget>[
             const SizedBox(height: 9),
@@ -239,6 +266,21 @@ class _ItemDetailScreenState extends State<ItemDetailScreen> {
         ],
       ),
     );
+  }
+
+  Widget _heroIcon(AppItem item) {
+    final Widget bubble = Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        color: const Color(0x2EFFFFFF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0x38FFFFFF), width: 1),
+      ),
+      child: Icon(item.section.icon, size: 19, color: Colors.white),
+    );
+    if (widget.heroTag == null) return bubble;
+    return Hero(tag: widget.heroTag!, child: bubble);
   }
 
   // MARK: - التفاصيل

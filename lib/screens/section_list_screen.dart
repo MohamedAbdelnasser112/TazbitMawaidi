@@ -18,7 +18,8 @@ class SectionListScreen extends StatefulWidget {
   State<SectionListScreen> createState() => _SectionListScreenState();
 }
 
-class _SectionListScreenState extends State<SectionListScreen> {
+class _SectionListScreenState extends State<SectionListScreen>
+    with SingleTickerProviderStateMixin {
   final TextEditingController _searchController = TextEditingController();
 
   String _query = '';
@@ -26,8 +27,21 @@ class _SectionListScreenState extends State<SectionListScreen> {
   ItemPriority? _priorityFilter;
   SortMode _sort = SortMode.newest;
 
+  late final AnimationController _intro;
+
+  @override
+  void initState() {
+    super.initState();
+    _intro = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 760),
+    );
+    _intro.forward();
+  }
+
   @override
   void dispose() {
+    _intro.dispose();
     _searchController.dispose();
     super.dispose();
   }
@@ -171,7 +185,12 @@ class _SectionListScreenState extends State<SectionListScreen> {
                         },
                         itemBuilder: (BuildContext context, int index) {
                           final AppItem item = visible[index];
-                          return _row(context, isDark, item);
+                          return Stagger(
+                            controller: _intro,
+                            index: index,
+                            step: 0.05,
+                            child: _row(context, isDark, item),
+                          );
                         },
                       ),
               ),
@@ -212,8 +231,9 @@ class _SectionListScreenState extends State<SectionListScreen> {
       },
       child: TappableItemRow(
         item: item,
+        heroTag: 'section-${item.id}',
         onTap: () {
-          Routes.openItem(context, item.id);
+          Routes.openItem(context, item.id, heroTag: 'section-${item.id}');
         },
       ),
     );

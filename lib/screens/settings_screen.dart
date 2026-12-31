@@ -19,7 +19,7 @@ class SettingsScreen extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
         children: <Widget>[
           Text(
             'الإعدادات',

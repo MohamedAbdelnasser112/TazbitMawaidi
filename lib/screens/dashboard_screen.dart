@@ -12,8 +12,32 @@ import '../widgets/item_row.dart';
 import '../widgets/stat_card.dart';
 import 'routes.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
+
+  @override
+  State<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends State<DashboardScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _intro;
+
+  @override
+  void initState() {
+    super.initState();
+    _intro = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 880),
+    );
+    _intro.forward();
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,15 +57,31 @@ class DashboardScreen extends StatelessWidget {
           ListView(
             padding: const EdgeInsets.fromLTRB(16, 10, 16, 120),
             children: <Widget>[
-              _header(context, isDark, store),
+              Stagger(
+                controller: _intro,
+                index: 0,
+                child: _header(context, isDark, store),
+              ),
               const SizedBox(height: 16),
               if (reminders.isNotEmpty) ...<Widget>[
-                _reminderBanner(context, isDark, reminders),
+                Stagger(
+                  controller: _intro,
+                  index: 1,
+                  child: _reminderBanner(context, isDark, reminders),
+                ),
                 const SizedBox(height: 12),
               ],
-              _focusCard(context, isDark, store, todayItems, allOverdue.length),
+              Stagger(
+                controller: _intro,
+                index: 2,
+                child: _focusCard(context, isDark, store, todayItems, allOverdue.length),
+              ),
               const SizedBox(height: 18),
-              SectionHeader(title: 'الأقسام', icon: Icons.grid_view),
+              Stagger(
+                controller: _intro,
+                index: 3,
+                child: SectionHeader(title: 'الأقسام', icon: Icons.grid_view),
+              ),
               const SizedBox(height: 10),
               _sectionsGrid(context, store),
               const SizedBox(height: 20),
@@ -51,6 +91,8 @@ class DashboardScreen extends StatelessWidget {
                 title: 'مواعيد النهارده',
                 icon: Icons.wb_sunny,
                 items: todayItems,
+                startIndex: 10,
+                heroScope: 'today',
                 emptyTitle: 'مفيش مواعيد النهارده',
                 emptyMessage: 'يومك فاضي. اضغط + لإضافة ميعاد جديد.',
                 emptyIcon: Icons.wb_sunny,
@@ -62,6 +104,8 @@ class DashboardScreen extends StatelessWidget {
                 title: 'الأقرب',
                 icon: Icons.schedule,
                 items: upcomingItems,
+                startIndex: 11,
+                heroScope: 'upcoming',
                 emptyTitle: 'مفيش حاجة قادمة',
                 emptyMessage: 'أي ميعاد أو مهمة بموعد قادم هيظهر هنا.',
                 emptyIcon: Icons.inbox,
@@ -74,6 +118,8 @@ class DashboardScreen extends StatelessWidget {
                   title: 'متأخر',
                   icon: Icons.warning_amber,
                   items: overdue,
+                  startIndex: 12,
+                  heroScope: 'overdue',
                   emptyTitle: '',
                   emptyMessage: '',
                   emptyIcon: Icons.warning_amber,
@@ -198,7 +244,7 @@ class DashboardScreen extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 5),
               child: GestureDetector(
                 onTap: () {
-                  Routes.openItem(context, item.id);
+                  Routes.openItem(context, item.id, heroTag: 'reminder-${item.id}');
                 },
                 child: Row(
                   children: <Widget>[
@@ -316,12 +362,18 @@ class DashboardScreen extends StatelessWidget {
   Widget _sectionsGrid(BuildContext context, AppStore store) {
     final List<Widget> cards = <Widget>[];
     for (final ItemSection section in ItemSection.values) {
+      final int position = cards.length;
       cards.add(
-        Pressable(
-          onTap: () {
-            Routes.openSection(context, section);
-          },
-          child: StatCard(section: section, count: store.countIn(section)),
+        Stagger(
+          controller: _intro,
+          index: 4 + position,
+          step: 0.05,
+          child: Pressable(
+            onTap: () {
+              Routes.openSection(context, section);
+            },
+            child: StatCard(section: section, count: store.countIn(section)),
+          ),
         ),
       );
     }
@@ -356,6 +408,8 @@ class DashboardScreen extends StatelessWidget {
     required String title,
     required IconData icon,
     required List<AppItem> items,
+    required int startIndex,
+    required String heroScope,
     required String emptyTitle,
     required String emptyMessage,
     required IconData emptyIcon,
@@ -363,23 +417,38 @@ class DashboardScreen extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        SectionHeader(title: title, icon: icon, count: items.length),
+        Stagger(
+          controller: _intro,
+          index: startIndex,
+          child: SectionHeader(title: title, icon: icon, count: items.length),
+        ),
         const SizedBox(height: 10),
         if (items.isEmpty)
-          GlassCard(
-            padding: 4,
-            child: EmptyState(icon: emptyIcon, title: emptyTitle, message: emptyMessage),
+          Stagger(
+            controller: _intro,
+            index: startIndex + 1,
+            child: GlassCard(
+              padding: 4,
+              child: EmptyState(icon: emptyIcon, title: emptyTitle, message: emptyMessage),
+            ),
           )
         else
           Column(
             children: <Widget>[
               for (int i = 0; i < items.length; i++) ...<Widget>[
                 if (i > 0) const SizedBox(height: 9),
-                TappableItemRow(
-                  item: items[i],
-                  onTap: () {
-                    Routes.openItem(context, items[i].id);
-                  },
+                Stagger(
+                  controller: _intro,
+                  index: startIndex + 1 + i,
+                  step: 0.05,
+                  child: TappableItemRow(
+                    item: items[i],
+                    heroTag: '$heroScope-${items[i].id}',
+                    onTap: () {
+                      Routes.openItem(context, items[i].id,
+                          heroTag: '$heroScope-${items[i].id}');
+                    },
+                  ),
                 ),
               ],
             ],
@@ -396,6 +465,7 @@ class DashboardScreen extends StatelessWidget {
           item.section != ItemSection.toFinish) {
         return false;
       }
+      if (item.isOverdue) return false;
       return item.isDueToday;
     }).toList();
     result.sort((AppItem a, AppItem b) {

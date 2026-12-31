@@ -9,9 +9,12 @@ import 'glass_card.dart';
 
 /// صف عنصر داخل القوائم.
 class ItemRow extends StatelessWidget {
-  const ItemRow({super.key, required this.item});
+  const ItemRow({super.key, required this.item, this.heroTag});
 
   final AppItem item;
+
+  /// وسم مشترك مع صفحة التفاصيل لتنفيذ انتقال الكارت إلى الصفحة.
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
@@ -35,19 +38,7 @@ class ItemRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: <Color>[item.section.color, item.section.tint.mix(0.30)],
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-              ),
-              borderRadius: BorderRadius.circular(11),
-            ),
-            child: Icon(item.section.icon, size: 15, color: Colors.white),
-          ),
+          _iconBubble(),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -117,6 +108,24 @@ class ItemRow extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  Widget _iconBubble() {
+    final Widget bubble = Container(
+      width: 34,
+      height: 34,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: <Color>[item.section.color, item.section.tint.mix(0.30)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(11),
+      ),
+      child: Icon(item.section.icon, size: 15, color: Colors.white),
+    );
+    if (heroTag == null) return bubble;
+    return Hero(tag: heroTag!, child: bubble);
   }
 
   Widget _dateLine(bool isDark, DateTime target) {
@@ -221,13 +230,19 @@ class ItemRow extends StatelessWidget {
 
 /// صف قابل للضغط.
 class TappableItemRow extends StatelessWidget {
-  const TappableItemRow({super.key, required this.item, required this.onTap});
+  const TappableItemRow({
+    super.key,
+    required this.item,
+    required this.onTap,
+    this.heroTag,
+  });
 
   final AppItem item;
   final VoidCallback onTap;
+  final String? heroTag;
 
   @override
   Widget build(BuildContext context) {
-    return Pressable(onTap: onTap, child: ItemRow(item: item));
+    return Pressable(onTap: onTap, child: ItemRow(item: item, heroTag: heroTag));
   }
 }

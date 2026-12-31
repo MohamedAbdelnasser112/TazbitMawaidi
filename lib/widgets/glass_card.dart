@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -43,13 +45,114 @@ class GlassCard extends StatelessWidget {
   }
 }
 
+/// سطح زجاجي حقيقي: تعتيم ما خلفه + لمعة على الحافة.
+/// يُستخدم بعدد قليل فقط لأن الـ blur مكلف في الرسم.
+class GlassSurface extends StatelessWidget {
+  const GlassSurface({
+    super.key,
+    required this.child,
+    this.radius = 34,
+    this.padding = const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+    this.blur = 22,
+  });
+
+  final Widget child;
+  final double radius;
+  final EdgeInsets padding;
+  final double blur;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(radius),
+      child: BackdropFilter(
+        filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+        child: Container(
+          padding: padding,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(
+              color: isDark ? const Color(0x33FFFFFF) : const Color(0x24000000),
+              width: 1,
+            ),
+            // التدرج يحمل لون الزجاج ولمعة الحافة معاً (لا يمكن الجمع بين color و gradient).
+            gradient: LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: isDark
+                  ? const <Color>[Color(0xC2151A24), Color(0x9E0E121A)]
+                  : const <Color>[Color(0xE6FFFFFF), Color(0xC2FFFFFF)],
+            ),
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
+}
+
+/// يحرّك عنصراً للداخل (ظهور + انزلاق) بتأخير متدرج حسب ترتيبه.
+/// يعتمد على متحكم واحد في الشاشة، فلا يتكرر الأنيميشن عند كل بناء.
+class Stagger extends StatelessWidget {
+  const Stagger({
+    super.key,
+    required this.controller,
+    required this.index,
+    required this.child,
+    this.step = 0.07,
+    this.span = 0.5,
+    this.offset = 18,
+  });
+
+  final AnimationController controller;
+  final int index;
+  final Widget child;
+
+  /// نسبة من عمر المتحكم بين كل عنصر والذي يليه.
+  final double step;
+
+  /// طول حركة العنصر الواحد كنسبة من عمر المتحكم.
+  final double span;
+
+  /// مقدار الانزلاق لأسفل بالبكسل قبل الظهور.
+  final double offset;
+
+  @override
+  Widget build(BuildContext context) {
+    double start = index * step;
+    final double lastStart = 1 - span;
+    if (lastStart > 0 && start > lastStart) start = lastStart;
+    if (start < 0) start = 0;
+
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (BuildContext context, Widget? built) {
+        final double raw = (controller.value - start) / span;
+        double value = raw;
+        if (value < 0) value = 0;
+        if (value > 1) value = 1;
+        final double eased = Curves.easeOutCubic.transform(value);
+        return Opacity(
+          opacity: eased,
+          child: Transform.translate(
+            offset: Offset(0, (1 - eased) * offset),
+            child: built,
+          ),
+        );
+      },
+      child: child,
+    );
+  }
+}
+
 /// تغليف يضيف إحساس الضغط بدون استخدام ink effects.
 class Pressable extends StatefulWidget {
   const Pressable({
     super.key,
     required this.child,
     this.onTap,
-    this.scale = 0.985,
+    this.scale = 0.965,
   });
 
   final Widget child;
@@ -92,8 +195,8 @@ class _PressableState extends State<Pressable> {
       onTap: widget.onTap,
       child: AnimatedScale(
         scale: _down ? widget.scale : 1.0,
-        duration: const Duration(milliseconds: 110),
-        curve: Curves.easeOut,
+        duration: const Duration(milliseconds: 140),
+        curve: Curves.easeOutCubic,
         child: widget.child,
       ),
     );

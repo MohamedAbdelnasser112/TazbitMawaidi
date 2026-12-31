@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
 import '../theme/app_theme.dart';
+import '../widgets/glass_card.dart';
 import 'all_items_screen.dart';
 import 'dashboard_screen.dart';
 import 'sections_screen.dart';
@@ -37,13 +38,15 @@ class _HomeShellState extends State<HomeShell> {
       builder: (BuildContext context, Widget? child) {
         return Scaffold(
           backgroundColor: Colors.transparent,
+          // المحتوى بيمر من تحت الشريط، فالشريط الزجاجي بيعمل blur حقيقي.
+          extendBody: true,
           body: IndexedStack(
             index: _index,
-            children: const <Widget>[
-              DashboardScreen(),
-              SectionsScreen(),
-              AllItemsScreen(),
-              SettingsScreen(),
+            children: <Widget>[
+              const DashboardScreen(),
+              SectionsScreen(active: _index == 1),
+              AllItemsScreen(active: _index == 2),
+              const SettingsScreen(),
             ],
           ),
           bottomNavigationBar: _buildNavBar(context),
@@ -54,31 +57,72 @@ class _HomeShellState extends State<HomeShell> {
 
   Widget _buildNavBar(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xF20D1018) : const Color(0xF2FFFFFF),
-        border: Border(
-          top: BorderSide(color: AppTheme.cardStroke(isDark), width: 1),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Row(
-          children: <Widget>[
-            for (int i = 0; i < _tabs.length; i++)
-              Expanded(
-                child: _NavButton(
-                  spec: _tabs[i],
-                  selected: _index == i,
-                  onTap: () {
-                    setState(() {
-                      _index = i;
-                    });
-                  },
+
+    return SafeArea(
+      top: false,
+      minimum: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 26),
+        child: GlassSurface(
+          radius: 32,
+          padding: const EdgeInsets.all(6),
+          blur: 26,
+          child: LayoutBuilder(
+            builder: (BuildContext context, BoxConstraints constraints) {
+              final double itemWidth = constraints.maxWidth / _tabs.length;
+              return SizedBox(
+                height: 52,
+                child: Stack(
+                  children: <Widget>[
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 340),
+                      curve: Curves.easeOutCubic,
+                      top: 0,
+                      bottom: 0,
+                      right: itemWidth * _index,
+                      width: itemWidth,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
+                        child: Container(
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0x335C9BFF)
+                                : const Color(0x262A6BF2),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0x38FFFFFF)
+                                  : const Color(0x1F000000),
+                              width: 1,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    Row(
+                      children: <Widget>[
+                        for (int i = 0; i < _tabs.length; i++)
+                          Expanded(
+                            child: _NavButton(
+                              spec: _tabs[i],
+                              selected: _index == i,
+                              onTap: () {
+                                setState(() {
+                                  _index = i;
+                                });
+                              },
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
                 ),
-              ),
-          ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -99,31 +143,31 @@ class _NavButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bool isDark = Theme.of(context).brightness == Brightness.dark;
-    final Color color = selected ? AppTheme.accent.solid : AppTheme.textTertiary(isDark);
+    final Color color = selected ? AppTheme.accent.mix(0.25) : AppTheme.textTertiary(isDark);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
-            decoration: BoxDecoration(
-              color: selected ? AppTheme.accent.a(isDark ? 0.18 : 0.12) : Colors.transparent,
-              borderRadius: BorderRadius.circular(20),
-            ),
+          AnimatedScale(
+            scale: selected ? 1.12 : 1.0,
+            duration: const Duration(milliseconds: 260),
+            curve: Curves.easeOutBack,
             child: Icon(spec.icon, size: 19, color: color),
           ),
-          const SizedBox(height: 4),
-          Text(
-            spec.label,
+          const SizedBox(height: 3),
+          AnimatedDefaultTextStyle(
+            duration: const Duration(milliseconds: 240),
             style: AppTheme.style(
               isDark: isDark,
               size: 9,
               weight: selected ? FontWeight.w700 : FontWeight.w500,
               color: color,
             ),
+            child: Text(spec.label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ],
       ),

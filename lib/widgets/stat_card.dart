@@ -42,13 +42,31 @@ class StatCard extends StatelessWidget {
                 child: Icon(section.icon, size: 15, color: Colors.white),
               ),
               const Spacer(),
-              Text(
-                '$count',
-                style: AppTheme.style(
-                  isDark: isDark,
-                  size: 22,
-                  weight: FontWeight.w700,
-                  color: count == 0 ? AppTheme.textTertiary(isDark) : section.color,
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 280),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (Widget child, Animation<double> animation) {
+                  return FadeTransition(
+                    opacity: animation,
+                    child: SlideTransition(
+                      position: Tween<Offset>(
+                        begin: const Offset(0, 0.45),
+                        end: Offset.zero,
+                      ).animate(animation),
+                      child: child,
+                    ),
+                  );
+                },
+                child: Text(
+                  '$count',
+                  key: ValueKey<int>(count),
+                  style: AppTheme.style(
+                    isDark: isDark,
+                    size: 22,
+                    weight: FontWeight.w700,
+                    color: count == 0 ? AppTheme.textTertiary(isDark) : section.color,
+                  ),
                 ),
               ),
             ],

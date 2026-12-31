@@ -6,8 +6,48 @@ import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
 import 'routes.dart';
 
-class SectionsScreen extends StatelessWidget {
-  const SectionsScreen({super.key});
+class SectionsScreen extends StatefulWidget {
+  const SectionsScreen({super.key, this.active = true});
+
+  /// تصبح true عند فتح التاب، فتبدأ الحركة أول مرة فقط.
+  final bool active;
+
+  @override
+  State<SectionsScreen> createState() => _SectionsScreenState();
+}
+
+class _SectionsScreenState extends State<SectionsScreen>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _intro;
+  bool _played = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _intro = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 720),
+    );
+    if (widget.active) {
+      _played = true;
+      _intro.forward();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant SectionsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !_played) {
+      _played = true;
+      _intro.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _intro.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -17,24 +57,43 @@ class SectionsScreen extends StatelessWidget {
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 120),
         children: <Widget>[
-          Text(
-            'الأقسام',
-            style: AppTheme.style(isDark: isDark, size: 24, weight: FontWeight.w700),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            'كل قسم بيجمع نوع مختلف من شغلك',
-            style: AppTheme.style(
-              isDark: isDark,
-              size: 12,
-              color: AppTheme.textSecondary(isDark),
+          Stagger(
+            controller: _intro,
+            index: 0,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Text(
+                  'الأقسام',
+                  style: AppTheme.style(isDark: isDark, size: 24, weight: FontWeight.w700),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  'كل قسم بيجمع نوع مختلف من شغلك',
+                  style: AppTheme.style(
+                    isDark: isDark,
+                    size: 12,
+                    color: AppTheme.textSecondary(isDark),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 16),
-          for (final ItemSection section in ItemSection.values) ...<Widget>[
-            _row(context, isDark, section, store.countIn(section)),
+          for (int i = 0; i < ItemSection.values.length; i++) ...<Widget>[
+            Stagger(
+              controller: _intro,
+              index: i + 1,
+              step: 0.08,
+              child: _row(
+                context,
+                isDark,
+                ItemSection.values[i],
+                store.countIn(ItemSection.values[i]),
+              ),
+            ),
             const SizedBox(height: 10),
           ],
         ],
