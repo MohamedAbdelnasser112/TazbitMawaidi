@@ -95,7 +95,10 @@ class GlassSurface extends StatelessWidget {
 
 /// يحرّك عنصراً للداخل (ظهور + انزلاق) بتأخير متدرج حسب ترتيبه.
 /// يعتمد على متحكم واحد في الشاشة، فلا يتكرر الأنيميشن عند كل بناء.
-class Stagger extends StatelessWidget {
+///
+/// ولو العنصر اتبني بعد ما حركة الشاشة خلصت — يعني ظهر أثناء التمرير —
+/// بياخد حركة دخول قصيرة خاصة بيه بدل ما يظهر فجأة.
+class Stagger extends StatefulWidget {
   const Stagger({
     super.key,
     required this.controller,
@@ -120,29 +123,69 @@ class Stagger extends StatelessWidget {
   final double offset;
 
   @override
+  State<Stagger> createState() => _StaggerState();
+}
+
+class _StaggerState extends State<Stagger> with SingleTickerProviderStateMixin {
+  late final AnimationController _reveal;
+  bool _deferred = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    );
+    if (widget.controller.value >= 0.999) {
+      _deferred = true;
+      _reveal.forward();
+    }
+  }
+
+  @override
+  void dispose() {
+    _reveal.dispose();
+    super.dispose();
+  }
+
+  Widget _lift(double eased, Widget child) {
+    return Opacity(
+      opacity: eased,
+      child: Transform.translate(
+        offset: Offset(0, (1 - eased) * widget.offset),
+        child: child,
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
-    double start = index * step;
-    final double lastStart = 1 - span;
+    if (_deferred) {
+      return AnimatedBuilder(
+        animation: _reveal,
+        builder: (BuildContext context, Widget? built) {
+          return _lift(Curves.easeOutCubic.transform(_reveal.value), built!);
+        },
+        child: widget.child,
+      );
+    }
+
+    double start = widget.index * widget.step;
+    final double lastStart = 1 - widget.span;
     if (lastStart > 0 && start > lastStart) start = lastStart;
     if (start < 0) start = 0;
 
     return AnimatedBuilder(
-      animation: controller,
+      animation: widget.controller,
       builder: (BuildContext context, Widget? built) {
-        final double raw = (controller.value - start) / span;
+        final double raw = (widget.controller.value - start) / widget.span;
         double value = raw;
         if (value < 0) value = 0;
         if (value > 1) value = 1;
-        final double eased = Curves.easeOutCubic.transform(value);
-        return Opacity(
-          opacity: eased,
-          child: Transform.translate(
-            offset: Offset(0, (1 - eased) * offset),
-            child: built,
-          ),
-        );
+        return _lift(Curves.easeOutCubic.transform(value), built!);
       },
-      child: child,
+      child: widget.child,
     );
   }
 }

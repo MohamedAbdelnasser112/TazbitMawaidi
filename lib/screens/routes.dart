@@ -12,7 +12,7 @@ class Routes {
   static Route<void> _page(Widget page) {
     return PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 330),
-      reverseTransitionDuration: const Duration(milliseconds: 250),
+      reverseTransitionDuration: const Duration(milliseconds: 190),
       pageBuilder: (BuildContext context, Animation<double> animation,
           Animation<double> secondaryAnimation) {
         return page;

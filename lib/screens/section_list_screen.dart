@@ -196,14 +196,17 @@ class _SectionListScreenState extends State<SectionListScreen>
               ),
             ],
           ),
-          floatingActionButton: FloatingActionButton(
-            onPressed: () {
-              Routes.openEditor(context, section: widget.section);
-            },
-            backgroundColor: widget.section.color,
-            foregroundColor: Colors.white,
-            elevation: 3,
-            child: const Icon(Icons.add),
+          floatingActionButton: GlassQuickAdd(
+            actions: <GlassQuickAction>[
+              GlassQuickAction(
+                label: 'إضافة',
+                icon: Icons.add,
+                color: widget.section.color,
+                onTap: () {
+                  Routes.openEditor(context, section: widget.section);
+                },
+              ),
+            ],
           ),
         );
       },

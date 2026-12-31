@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/app_theme.dart';
+import 'glass_card.dart';
 
 /// رأس قسم داخل الصفحة.
 class SectionHeader extends StatelessWidget {
@@ -620,6 +621,137 @@ class _ToastCard extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+
+/// زر عائم زجاجي فوق المحتوى، بيتفتح لأكشنات صغيرة مكتوبة.
+/// الفكرة من كبسولة الأدوات الزجاجية: الإضافة الأساسية و حواليها اختياراتها.
+class GlassQuickAction {
+  const GlassQuickAction({
+    required this.label,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+}
+
+class GlassQuickAdd extends StatefulWidget {
+  const GlassQuickAdd({super.key, required this.actions});
+
+  final List<GlassQuickAction> actions;
+
+  @override
+  State<GlassQuickAdd> createState() => _GlassQuickAddState();
+}
+
+class _GlassQuickAddState extends State<GlassQuickAdd> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool isDark = Theme.of(context).brightness == Brightness.dark;
+    final bool multi = widget.actions.length > 1;
+
+    return GlassSurface(
+      radius: 30,
+      blur: 18,
+      padding: const EdgeInsets.all(5),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          AnimatedSize(
+            duration: const Duration(milliseconds: 240),
+            curve: Curves.easeOutCubic,
+            alignment: AlignmentDirectional.centerEnd,
+            child: (_open && multi)
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      for (final GlassQuickAction action in widget.actions)
+                        _chip(isDark, action),
+                    ],
+                  )
+                : const SizedBox(width: 0, height: 48),
+          ),
+          Pressable(
+            haptic: true,
+            onTap: () {
+              if (!multi) {
+                widget.actions.first.onTap();
+                return;
+              }
+              setState(() {
+                _open = !_open;
+              });
+            },
+            child: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: LinearGradient(
+                  colors: <Color>[AppTheme.accent.solid, AppTheme.accent.mix(0.3)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                border: Border.all(color: const Color(0x38FFFFFF), width: 1),
+              ),
+              child: AnimatedRotation(
+                turns: _open ? 0.125 : 0,
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                child: const Icon(Icons.add, color: Colors.white, size: 24),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _chip(bool isDark, GlassQuickAction action) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 3),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          setState(() {
+            _open = false;
+          });
+          action.onTap();
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: action.color.withAlpha(38),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: action.color.withAlpha(90), width: 1),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Icon(action.icon, size: 15, color: action.color),
+              const SizedBox(width: 6),
+              Text(
+                action.label,
+                style: AppTheme.style(
+                  isDark: isDark,
+                  size: 11,
+                  weight: FontWeight.w700,
+                  color: AppTheme.textPrimary(isDark),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
