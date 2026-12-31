@@ -1,0 +1,50 @@
+name: Build unsigned iOS IPA
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-ipa:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Generate the iOS platform folder
+        run: |
+          flutter create --platforms=ios --org com.mohamednasser --project-name tazbit_mawaidi /tmp/iosgen
+          cp -R /tmp/iosgen/ios ./ios
+          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string تظبيط مواعيدي" ios/Runner/Info.plist \
+            || /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName تظبيط مواعيدي" ios/Runner/Info.plist
+
+      - name: Get packages
+        run: flutter pub get
+
+      - name: Build iOS release without code signing
+        run: flutter build ios --release --no-codesign
+
+      - name: Package as .ipa
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry ../TazbitMawaidi-unsigned.ipa Payload
+          cd ../..
+          ls -lh build/TazbitMawaidi-unsigned.ipa
+
+      - name: Upload the .ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: TazbitMawaidi-unsigned-ipa
+          path: build/TazbitMawaidi-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
