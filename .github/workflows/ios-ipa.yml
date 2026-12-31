@@ -26,6 +26,25 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string تظبيط مواعيدي" ios/Runner/Info.plist \
             || /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName تظبيط مواعيدي" ios/Runner/Info.plist
 
+      - name: Apply the app icon
+        run: |
+          set -euo pipefail
+          SRC=assets/icon/app_icon.png
+          SET=ios/Runner/Assets.xcassets/AppIcon.appiconset
+          test -f "$SRC"
+          test -f "$SET/Contents.json"
+          n=0
+          while read -r fn size scale; do
+            [ -n "$fn" ] || continue
+            w="${size%x*}"; h="${size#*x}"; s="${scale%x}"
+            pw=$(awk "BEGIN{printf \"%d\", $w*$s}")
+            ph=$(awk "BEGIN{printf \"%d\", $h*$s}")
+            sips -s format png -z "$ph" "$pw" "$SRC" --out "$SET/$fn" >/dev/null
+            n=$((n+1))
+          done < <(jq -r '.images[] | select(.filename != null) | "\(.filename) \(.size) \(.scale)"' "$SET/Contents.json")
+          echo "generated $n icon files in $SET"
+          test "$n" -ge 10
+
       - name: Get packages
         run: flutter pub get
 
