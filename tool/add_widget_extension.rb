@@ -34,6 +34,11 @@ version = base['MARKETING_VERSION'].to_s.gsub('"', '')
 version = '1.0.0' if version.empty?
 build_no = base['CURRENT_PROJECT_VERSION'].to_s.gsub('"', '')
 build_no = '1' if build_no.empty?
+# Runner بياخد الأرقام من متغيرات Flutter ($(FLUTTER_BUILD_NUMBER))، والإضافة
+# مش شايفاها فبتطلع فاضية. ناخد القيم الحقيقية من pubspec.yaml.
+pub_name, pub_build = File.read('pubspec.yaml')[/^version:\s*(\S+)/, 1].to_s.split('+')
+version = (pub_name || '1.0.0') if version.include?('$')
+build_no = (pub_build || '1') if build_no.include?('$')
 app_id = FORCED_APP_ID
 runner.build_configurations.each do |config|
   config.build_settings['PRODUCT_BUNDLE_IDENTIFIER'] = app_id

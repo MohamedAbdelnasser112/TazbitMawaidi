@@ -61,6 +61,14 @@ jobs:
           test -d "$APP" || { echo "no Runner.app"; exit 1; }
           test -d "$APP/PlugIns/TazbitWidget.appex" || { echo "TazbitWidget.appex was NOT embedded"; exit 1; }
           echo "== embedded extensions:"; ls -1 "$APP/PlugIns"
+          # المثبّتات (SideInstaller وغيرها) بترفض الإضافة لو المفاتيح دي ناقصة
+          EXT="$APP/PlugIns/TazbitWidget.appex"
+          for key in CFBundleExecutable CFBundleIdentifier CFBundleVersion CFBundleShortVersionString; do
+            value=$(/usr/libexec/PlistBuddy -c "Print :$key" "$EXT/Info.plist" 2>/dev/null || true)
+            echo "$key = $value"
+            test -n "$value" || { echo "widget Info.plist is missing $key"; exit 1; }
+          done
+          test -f "$EXT/$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$EXT/Info.plist")" || { echo "widget executable missing"; exit 1; }
           rm -rf Payload TazbitMawaidi-LiveActivity.ipa
           mkdir -p Payload
           cp -R "$APP" Payload/
