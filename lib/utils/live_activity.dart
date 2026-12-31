@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../models/app_item.dart';
 import '../models/item_enums.dart';
+import '../widgets/common.dart';
 
 /// تحكّم في الـ Live Activity: شاشة القفل والجزيرة الديناميكية.
 ///
@@ -13,8 +14,9 @@ class LiveActivity {
 
   static const MethodChannel _channel = MethodChannel('tazbit/live_activity');
 
-  /// نفس نافذة شريط "الجاي" في الرئيسية: خلال ٢٤ ساعة أو متأخر.
-  static const Duration _window = Duration(hours: 24);
+  /// أي عنصر ليه تاريخ خلال الأسبوع الجاي بيعرض الجزيرة، مش ٢٤ ساعة بس.
+  /// النافذة الضيقة كانت بتخلي الجزيرة تختفي أكتر الوقت.
+  static const Duration _window = Duration(days: 7);
 
   static bool get isSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
@@ -70,13 +72,62 @@ class LiveActivity {
       });
       _lastSignature = signature;
     } on PlatformException catch (error) {
-      // الجزيرة مقفولة من الإعدادات أو الجهاز مش داعم: منكررش كل ٢٠ ثانية.
+      // منكررش المحاولة كل ٢٠ ثانية، بس بنقول للمستخدم مرة واحدة
+      // عشان يعرف إن فيه مشكلة بدل ما يفضل يستنى جزيرة مش هتيجي.
       debugPrint('Live Activity مش متاحة: ${error.code} ${error.message}');
+      _reportOnce('الجزيرة مش بتفتح: ${error.code}');
       _lastSignature = signature;
     } on MissingPluginException {
+      _reportOnce('الجزيرة مش مربوطة في البناء ده');
       _lastSignature = signature;
     } finally {
       _busy = false;
+    }
+  }
+
+  /// بتتأكد إن فيه جزيرة شغالة فعلاً، وبعدها بتزامن.
+  /// iOS بيقفل الـ Live Activity لوحده بعد شوية، فمش كفاية نتذكر آخر حالة.
+  static Future<void> ensureRunning(List<AppItem> items) async {
+    if (!isSupported) return;
+    try {
+      final int? alive = await _channel.invokeMethod<int>('count');
+      if (alive == null || alive == 0) _lastSignature = null;
+    } on PlatformException {
+      _lastSignature = null;
+    } on MissingPluginException {
+      return;
+    }
+    await sync(items);
+  }
+
+  static bool _reported = false;
+
+  static void _reportOnce(String message) {
+    if (_reported) return;
+    _reported = true;
+    AppToast.show(message, kind: ToastKind.warning);
+  }
+
+  /// تجربة من الإعدادات: بتفتح جزيرة تجريبية ٦ دقايق وترجّع نتيجة واضحة،
+  /// عشان نعرف بالظبط إيه اللي بيمنعها على الجهاز.
+  static Future<String> test() async {
+    if (!isSupported) return 'الجزيرة بتشتغل على الآيفون بس';
+    final DateTime now = DateTime.now();
+    try {
+      final String? id = await _channel.invokeMethod<String>('start', <String, dynamic>{
+        'title': 'تجربة الجزيرة الديناميكية',
+        'section': 'تجربة',
+        'start': now.millisecondsSinceEpoch,
+        'due': now.add(const Duration(minutes: 6)).millisecondsSinceEpoch,
+        'overdue': false,
+      });
+      // نرجّع المزامنة العادية في أول دورة بعد كده.
+      _lastSignature = null;
+      return id == null ? 'اتفتحت' : 'اتفتحت بنجاح';
+    } on PlatformException catch (error) {
+      return 'فشلت: ${error.code} - ${error.message ?? ''}';
+    } on MissingPluginException {
+      return 'الجسر مش متسجل جوه التطبيق';
     }
   }
 

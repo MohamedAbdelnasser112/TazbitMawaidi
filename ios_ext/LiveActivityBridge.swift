@@ -32,6 +32,8 @@ enum LiveActivityBridge {
             update(args: args, result: result)
         case "end":
             end(result: result)
+        case "count":
+            result(Activity<NextAppointmentAttributes>.activities.count)
         default:
             result(FlutterMethodNotImplemented)
         }

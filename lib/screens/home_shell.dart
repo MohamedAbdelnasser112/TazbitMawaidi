@@ -226,7 +226,9 @@ class _NextUpBarState extends State<NextUpBar> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _syncIsland();
+    if (state == AppLifecycleState.resumed) {
+      LiveActivity.ensureRunning(AppStore.instance.items);
+    }
   }
 
   /// بيمشي الجزيرة الديناميكية مع أقرب موعد (iOS بس، وباقي المنصات بتتجاهله).

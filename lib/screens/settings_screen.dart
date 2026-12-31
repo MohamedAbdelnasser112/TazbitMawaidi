@@ -6,6 +6,7 @@ import '../models/item_enums.dart';
 import '../theme/app_theme.dart';
 import '../utils/app_date.dart';
 import '../widgets/common.dart';
+import '../utils/live_activity.dart';
 import '../widgets/theme_reveal.dart';
 import '../widgets/glass_card.dart';
 
@@ -30,6 +31,8 @@ class SettingsScreen extends StatelessWidget {
           _themeCard(context, isDark, store),
           const SizedBox(height: 14),
           _notificationsCard(context, isDark),
+          const SizedBox(height: 14),
+          _liveActivityCard(context, isDark),
           const SizedBox(height: 14),
           _defaultOffsetCard(context, isDark, store),
           const SizedBox(height: 14),
@@ -90,6 +93,44 @@ class SettingsScreen extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+
+  Widget _liveActivityCard(BuildContext context, bool isDark) {
+    return GlassCard(
+      padding: 15,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          _cardTitle(isDark, 'الجزيرة الديناميكية', Icons.bolt),
+          const SizedBox(height: 10),
+          Text(
+            'الجزيرة بتظهر لما يكون فيه موعد خلال الأسبوع الجاي أو موعد فات وقته. '
+            'لو مفيش أي حاجة قريبة مش هتظهر، وده مش عطل. دوس تجربة عشان تتأكد إنها شغالة على جهازك.',
+            style: AppTheme.style(
+              isDark: isDark,
+              size: 11,
+              color: AppTheme.textSecondary(isDark),
+              height: 1.7,
+            ),
+          ),
+          const SizedBox(height: 12),
+          GhostButton(
+            label: 'جرّب الجزيرة دلوقتي',
+            icon: Icons.play_arrow_rounded,
+            onTap: () async {
+              final String result = await LiveActivity.test();
+              AppToast.show(
+                result,
+                kind: result.contains('فشلت') || result.contains('مش متسجل')
+                    ? ToastKind.warning
+                    : ToastKind.success,
+              );
+            },
           ),
         ],
       ),
