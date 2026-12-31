@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/app_store.dart';
+import '../models/app_item.dart';
+import '../models/item_enums.dart';
 import '../theme/app_theme.dart';
 import '../widgets/glass_card.dart';
 import 'all_items_screen.dart';
 import 'dashboard_screen.dart';
+import 'routes.dart';
 import 'sections_screen.dart';
 import 'settings_screen.dart';
 
@@ -40,14 +45,24 @@ class _HomeShellState extends State<HomeShell> {
           backgroundColor: Colors.transparent,
           // المحتوى بيمر من تحت الشريط، فالشريط الزجاجي بيعمل blur حقيقي.
           extendBody: true,
-          body: IndexedStack(
-            index: _index,
-            children: <Widget>[
-              const DashboardScreen(),
-              SectionsScreen(active: _index == 1),
-              AllItemsScreen(active: _index == 2),
-              const SettingsScreen(),
-            ],
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: <Widget>[
+                const NextUpBar(),
+                Expanded(
+                  child: IndexedStack(
+                    index: _index,
+                    children: <Widget>[
+                      const DashboardScreen(),
+                      SectionsScreen(active: _index == 1),
+                      AllItemsScreen(active: _index == 2),
+                      const SettingsScreen(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
           bottomNavigationBar: _buildNavBar(context),
         );
@@ -170,6 +185,164 @@ class _NavButton extends StatelessWidget {
             child: Text(spec.label, maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// شريط حي يعرض أقرب موعد مع عدّاد تنازلي بيتحدّث لوحده.
+/// على الويب جوه إطار الموبايل بياخد شكل الجزيرة العلوية.
+class NextUpBar extends StatefulWidget {
+  const NextUpBar({super.key});
+
+  @override
+  State<NextUpBar> createState() => _NextUpBarState();
+}
+
+class _NextUpBarState extends State<NextUpBar> {
+  Timer? _ticker;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 20), (Timer timer) {
+      if (!mounted) return;
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  AppItem? _pick(List<AppItem> items) {
+    AppItem? best;
+    DateTime? bestDate;
+    for (final AppItem item in items) {
+      if (item.section == ItemSection.finished) continue;
+      if (item.status == ItemStatus.done || item.status == ItemStatus.canceled) {
+        continue;
+      }
+      final DateTime? target = item.effectiveDate;
+      if (target == null) continue;
+      if (bestDate == null || target.isBefore(bestDate)) {
+        best = item;
+        bestDate = target;
+      }
+    }
+    if (best == null || bestDate == null) return null;
+    // يظهر فقط لو الموعد خلال ٢٤ ساعة أو فات وقته.
+    if (bestDate.difference(DateTime.now()) > const Duration(hours: 24)) {
+      return null;
+    }
+    return best;
+  }
+
+  String _countdown(DateTime target) {
+    final Duration diff = target.difference(DateTime.now());
+    if (diff.isNegative) {
+      final Duration late = diff.abs();
+      if (late.inMinutes < 60) return 'متأخر ${late.inMinutes} د';
+      if (late.inHours < 24) return 'متأخر ${late.inHours} س';
+      return 'متأخر ${late.inDays} يوم';
+    }
+    if (diff.inMinutes < 1) return 'بعد أقل من دقيقة';
+    if (diff.inMinutes < 60) return 'بعد ${diff.inMinutes} د';
+    if (diff.inHours < 24) {
+      final int minutes = diff.inMinutes % 60;
+      if (minutes == 0) return 'بعد ${diff.inHours} س';
+      return 'بعد ${diff.inHours} س ${minutes} د';
+    }
+    return 'بعد ${diff.inDays} يوم';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final AppItem? item = _pick(AppStore.instance.items);
+    if (item == null) return const SizedBox(height: 6);
+
+    final DateTime target = item.effectiveDate ?? DateTime.now();
+    final String label = _countdown(target);
+    final bool late = target.isBefore(DateTime.now());
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 6, left: 16, right: 16),
+      child: Center(
+        child: GestureDetector(
+          onTap: () {
+            Routes.openItem(context, item.id, heroTag: 'nextup-${item.id}');
+          },
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 340),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xEB0B0E16),
+              borderRadius: BorderRadius.circular(26),
+              border: Border.all(
+                color: late ? const Color(0x66EF4444) : const Color(0x2EFFFFFF),
+                width: 1,
+              ),
+              boxShadow: <BoxShadow>[
+                BoxShadow(
+                  color: item.section.tint.a(0.34),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: <Widget>[
+                Hero(
+                  tag: 'nextup-${item.id}',
+                  child: Container(
+                    width: 24,
+                    height: 24,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: item.section.tint.a(0.28),
+                    ),
+                    child: Icon(item.section.icon, size: 13, color: item.section.color),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(
+                    item.title.isEmpty ? 'بدون اسم' : item.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFF2F4FA),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: late ? const Color(0x33EF4444) : const Color(0x265C9BFF),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontFamily: AppTheme.fontFamily,
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                      color: late ? const Color(0xFFFF8A8A) : const Color(0xFF9CC2FF),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
