@@ -130,10 +130,25 @@ class _DashboardScreenState extends State<DashboardScreen>
           Positioned(
             left: 18,
             bottom: 18,
-            child: FloatingAddButton(
-              onTap: () {
-                Routes.openEditor(context, section: ItemSection.appointment);
-              },
+            child: GlassQuickAdd(
+              actions: <GlassQuickAction>[
+                GlassQuickAction(
+                  label: 'موعد',
+                  icon: Icons.event_available,
+                  color: ItemSection.appointment.color,
+                  onTap: () {
+                    Routes.openEditor(context, section: ItemSection.appointment);
+                  },
+                ),
+                GlassQuickAction(
+                  label: 'مهمة',
+                  icon: Icons.checklist_rtl,
+                  color: ItemSection.toFinish.color,
+                  onTap: () {
+                    Routes.openEditor(context, section: ItemSection.toFinish);
+                  },
+                ),
+              ],
             ),
           ),
         ],
