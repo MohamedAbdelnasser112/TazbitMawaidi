@@ -129,12 +129,12 @@ lib/
 
 ## بناء ملف IPA (بدون توقيع) عن طريق GitHub Actions
 
-الملف `.github/workflows/ios-ipa.yml` بيبني نسخة iOS على ماك سحابي مجاني من GitHub و يطلعلك
-ملف `.ipa` غير موقّع.
+- **الفرع `main`** ← `.github/workflows/ios-ipa.yml` ← ملف `TazbitMawaidi-unsigned-ipa`.
+- **الفرع `live-activity`** ← `.github/workflows/ios-ipa-live.yml` ← ملف `TazbitMawaidi-LiveActivity-ipa`، و ده اللي فيه
+  إضافة الـ Widget Extension للجزيرة الديناميكية.
 
-بيشتغل تلقائي مع كل push على `main`، أو يدوي من تاب **Actions** في الريبو ← **Build unsigned iOS IPA** ← **Run workflow**.
-
-الملف بينزل من نفس صفحة التشغيل تحت قسم **Artifacts** باسم `TazbitMawaidi-unsigned-ipa`.
+بيشتغلوا تلقائي مع كل push، أو يدوي من تاب **Actions** ← اختار الـ workflow ← **Run workflow**.
+الملف بينزل من صفحة التشغيل تحت قسم **Artifacts**.
 
 > الملف غير موقّع، يعني مش هيتثبت على الآيفون لوحده. لازم توقّعه بحساب أبل عادي (مجاني) عن طريق
 > AltStore أو Sideloadly على اللابتوب، و بعد ٧ أيام تعيد التوقيع.

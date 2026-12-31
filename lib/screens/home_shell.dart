@@ -6,6 +6,7 @@ import '../data/app_store.dart';
 import '../models/app_item.dart';
 import '../models/item_enums.dart';
 import '../theme/app_theme.dart';
+import '../utils/live_activity.dart';
 import '../widgets/glass_card.dart';
 import 'all_items_screen.dart';
 import 'dashboard_screen.dart';
@@ -199,22 +200,38 @@ class NextUpBar extends StatefulWidget {
   State<NextUpBar> createState() => _NextUpBarState();
 }
 
-class _NextUpBarState extends State<NextUpBar> {
+class _NextUpBarState extends State<NextUpBar> with WidgetsBindingObserver {
   Timer? _ticker;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    AppStore.instance.addListener(_syncIsland);
     _ticker = Timer.periodic(const Duration(seconds: 20), (Timer timer) {
       if (!mounted) return;
       setState(() {});
+      _syncIsland();
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _syncIsland());
   }
 
   @override
   void dispose() {
     _ticker?.cancel();
+    AppStore.instance.removeListener(_syncIsland);
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _syncIsland();
+  }
+
+  /// بيمشي الجزيرة الديناميكية مع أقرب موعد (iOS بس، وباقي المنصات بتتجاهله).
+  void _syncIsland() {
+    LiveActivity.sync(AppStore.instance.items);
   }
 
   AppItem? _pick(List<AppItem> items) {

@@ -1,0 +1,77 @@
+name: iOS IPA (Live Activity branch)
+
+# Branch-only build. main keeps using ios-ipa.yml untouched.
+on:
+  push:
+    branches: [live-activity]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      - name: Dependencies
+        run: flutter pub get
+
+      - name: Generate the iOS host project
+        run: flutter create --platforms=ios --org com.mohamednasser --project-name tazbit_mawaidi .
+
+      - name: Apply the app icon
+        run: |
+          set -euo pipefail
+          SRC=assets/icon/app_icon.png
+          SET=ios/Runner/Assets.xcassets/AppIcon.appiconset
+          if [ -f "$SRC" ] && [ -f "$SET/Contents.json" ]; then
+            n=0
+            while read -r fn size scale; do
+              [ -n "$fn" ] || continue
+              w="${size%x*}"; h="${size#*x}"; s="${scale%x}"
+              pw=$(awk "BEGIN{printf \"%d\", $w*$s}")
+              ph=$(awk "BEGIN{printf \"%d\", $h*$s}")
+              sips -s format png -z "$ph" "$pw" "$SRC" --out "$SET/$fn" >/dev/null
+              n=$((n+1))
+            done < <(jq -r '.images[] | select(.filename != null) | "\(.filename) \(.size) \(.scale)"' "$SET/Contents.json")
+            echo "generated $n icon files"
+          else
+            echo "no app icon source on this branch, keeping the Flutter default"
+          fi
+          /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string تظبيط مواعيدي" ios/Runner/Info.plist \
+            || /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName تظبيط مواعيدي" ios/Runner/Info.plist
+
+      - name: Add the Live Activity extension
+        run: bash tool/prepare_ios.sh
+
+      - name: Build (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="build/ios/iphoneos/Runner.app"
+          test -d "$APP" || { echo "no Runner.app"; exit 1; }
+          test -d "$APP/PlugIns/TazbitWidget.appex" || { echo "TazbitWidget.appex was NOT embedded"; exit 1; }
+          echo "== embedded extensions:"; ls -1 "$APP/PlugIns"
+          rm -rf Payload TazbitMawaidi-LiveActivity.ipa
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry TazbitMawaidi-LiveActivity.ipa Payload
+          shasum -a 256 TazbitMawaidi-LiveActivity.ipa | tee sha256.txt
+          du -h TazbitMawaidi-LiveActivity.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TazbitMawaidi-LiveActivity-ipa
+          path: |
+            TazbitMawaidi-LiveActivity.ipa
+            sha256.txt
+          if-no-files-found: error
